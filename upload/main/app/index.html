@@ -74,9 +74,9 @@
   <div id="authProf" class="auth hidden">
     <h2 style="margin:0">Профиль</h2>
     <div class="lbl">Имя</div>
-    <input id="aName" class="inp" placeholder="Меффи">
+    <input id="aName" class="inp" placeholder="ur name">
     <div class="lbl">Имя пользователя (@username)</div>
-    <input id="aUser" class="inp" placeholder="@meffy">
+    <input id="aUser" class="inp" placeholder="@username">
     <div class="lbl">Аватарка (необязательно)</div>
     <input id="aAva" class="inp" type="file" accept="image/*">
     <button id="aDone" class="btn" type="button">Войти в ChillChat</button>
@@ -179,11 +179,20 @@
   };
   $('aVerify').onclick = async () => {
     tempPhone = $('aPhone').value.trim();
+    const digits = tempPhone.replace(/\D/g, '');
     const code = $('aCode').value.trim();
-    if (tempPhone.replace(/\D/g, '').length < 10) return toast('Введите полный номер телефона');
+    if (digits.length < 10) return toast('Введите полный номер телефона');
     if (code.length < 4) return toast('Введите 5-значный код из бота');
     try {
       await rpc('verify_phone_code', { p_phone: tempPhone, p_code: code });
+      const users = await api('rest/v1/users?select=*&limit=200');
+      const existing = (users || []).find(u => (u.phone || '').replace(/\D/g, '') === digits);
+      if (existing) {
+        st.user = existing;
+        save();
+        startApp();
+        return;
+      }
       $('authPhone').classList.add('hidden');
       $('authProf').classList.remove('hidden');
     } catch (e) { toast(e.message); }
@@ -195,13 +204,12 @@
     try {
       const username = '@' + un;
       const found = await api(`rest/v1/users?select=*&username=eq.${encodeURIComponent(username)}`);
-      if (found.length) st.user = found[0];
-      else {
-        const avatar_url = await uploadFile($('aAva').files[0]);
-        const created = await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) });
-        st.user = created[0];
-      }
-      save(); startApp();
+      if (found.length) return toast('Этот @username уже занят');
+      const avatar_url = await uploadFile($('aAva').files[0]);
+      const created = await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) });
+      st.user = created[0];
+      save();
+      startApp();
     } catch (e) { toast(e.message); }
   };
   async function pull() {
