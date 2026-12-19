@@ -6,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +37,7 @@ jobs:
 
           ICON_SRC=$(find . -maxdepth 4 -iname "chillchat.png" -not -path "./android/*" -not -path "./node_modules/*" -not -path "./web_build/*" | head -n 1)
           if [ -z "$ICON_SRC" ]; then
-            echo "ОШИБКА: chillchat.png не найден в репозитории"
-            find . -maxdepth 3 -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./android/*"
+            echo "ОШИБКА: chillchat.png не найден"
             exit 1
           fi
           echo "ICON_SRC=$ICON_SRC"
@@ -45,30 +45,21 @@ jobs:
           find android/app/src/main/res -name "*ic_launcher*" -delete
           rm -rf android/app/src/main/res/mipmap-anydpi*
 
-          python3 -m pip install --quiet pillow
-          python3 - "$ICON_SRC" <<'PY'
-          import os, sys
-          from PIL import Image
+          for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+            folder="${pair%%:*}"
+            sz="${pair##*:}"
+            d="android/app/src/main/res/$folder"
+            mkdir -p "$d"
+            if command -v convert >/dev/null 2>&1; then
+              convert "$ICON_SRC" -resize "${sz}x${sz}!" "$d/ic_launcher.png"
+            else
+              cp "$ICON_SRC" "$d/ic_launcher.png"
+            fi
+            cp "$d/ic_launcher.png" "$d/ic_launcher_round.png"
+            cp "$d/ic_launcher.png" "$d/ic_launcher_foreground.png"
+          done
 
-          src = Image.open(sys.argv[1]).convert("RGBA")
-          res = "android/app/src/main/res"
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          for folder, sz in sizes.items():
-              d = os.path.join(res, folder)
-              os.makedirs(d, exist_ok=True)
-              icon = src.resize((sz, sz), Image.LANCZOS)
-              icon.save(os.path.join(d, "ic_launcher.png"))
-              icon.save(os.path.join(d, "ic_launcher_round.png"))
-              icon.save(os.path.join(d, "ic_launcher_foreground.png"))
-          PY
-
-          echo "Иконки в res после замены:"
+          echo "Иконки в res:"
           find android/app/src/main/res -name "*ic_launcher*"
 
           cd android
