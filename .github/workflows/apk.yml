@@ -18,15 +18,23 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - run: |
+      - name: Prepare web files and build APK
+        run: |
+          if [ ! -f app/index.html ]; then
+            echo "В папке app нет index.html. Содержимое репозитория:"
+            ls -la
+            exit 1
+          fi
+          mkdir -p web_build
+          cp -r app/* web_build/
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          npx cap init "ChillChat" "com.chillchat.app" --web-dir app
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          printf '{\n  "appId": "com.chillchat.app",\n  "appName": "ChillChat",\n  "webDir": "web_build"\n}\n' > capacitor.config.json
           npx cap add android
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
