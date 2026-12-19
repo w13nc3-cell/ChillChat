@@ -25,19 +25,17 @@
   .feat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px}
   .feat b{display:block;margin-bottom:4px;font-size:15px}
   .feat span{color:var(--muted);font-size:13px;line-height:1.4}
-  .secHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap}
-  .secHead h2{margin:0;font-size:20px}
-  .search{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:#fff;font:inherit;font-size:14px;outline:none;min-width:210px}
-  .search:focus{border-color:var(--blue)}
+  h2{margin:0 0 12px;font-size:20px}
   .list{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-  .row{width:100%;border:0;background:none;color:#fff;text-align:left;padding:13px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);cursor:pointer;font:inherit}
+  .row{width:100%;border:0;background:none;color:#fff;text-align:left;text-decoration:none;padding:14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);cursor:pointer;font:inherit}
   .row:last-child{border-bottom:0}
-  .ava{width:46px;height:46px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#2aabee,#5e5ce6);display:grid;place-items:center;font-weight:700;font-size:18px;overflow:hidden}
+  .ava{width:48px;height:48px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#2aabee,#5e5ce6);display:grid;place-items:center;font-weight:700;font-size:18px;overflow:hidden}
   .ava img{width:100%;height:100%;object-fit:cover}
   .meta{flex:1;min-width:0}
   .meta b{display:block;font-size:15px}
   .meta span{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:#fff}
+  .pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+  .pillBlue{background:var(--blue);border-color:transparent}
   .modalBack{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
   .modalBack.open{display:flex}
   .modal{width:100%;max-width:520px;max-height:84vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
@@ -54,7 +52,7 @@
     <p class="sub">Мобильный мессенджер с каналами, группами, голосовыми и видеосообщениями, алмазами и коллекционными NFT-подарками.</p>
     <div class="actions">
       <button id="installBtn" class="btn btnBlue">Скачать приложение</button>
-      <a class="btn btnDark" href="#channels">Открыть каналы</a>
+      <a class="btn btnDark" href="#channels">Наши каналы</a>
     </div>
   </section>
 
@@ -74,12 +72,24 @@
   </section>
 
   <section id="channels">
-    <div class="secHead">
-      <h2>Каналы</h2>
-      <input id="q" class="search" type="search" placeholder="Найти канал или @username">
-    </div>
-    <div id="chList" class="list">
-      <div class="row"><span style="color:var(--muted)">Загрузка каналов...</span></div>
+    <h2>Каналы</h2>
+    <div class="list">
+      <a class="row" href="https://t.me" target="_blank" rel="noopener">
+        <div class="ava">TG</div>
+        <div class="meta">
+          <b>ChillChat * НОВОСТИ</b>
+          <span>Telegram · t.me/chillchat_novosti</span>
+        </div>
+        <span class="pill pillBlue">Telegram</span>
+      </a>
+      <button id="officialBtn" class="row" type="button">
+        <div id="officialAva" class="ava"><img src="./chillchat.png" alt=""></div>
+        <div class="meta">
+          <b id="officialTitle">@ChillChat_Official</b>
+          <span id="officialSub">Официальный канал в ChillChat</span>
+        </div>
+        <span class="pill">Открыть</span>
+      </button>
     </div>
   </section>
 </div>
@@ -135,43 +145,36 @@
     return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   }
 
-  function ava(url, title) {
-    const ch = esc(((title || 'C').replace(/^@/, '')[0] || 'C').toUpperCase());
-    return `<div class="ava">${url ? `<img src="${esc(url)}" alt="">` : ch}</div>`;
-  }
+  let official = null;
+  api('rest/v1/chats?select=id,title,username,description,avatar_url&username=ilike.%40ChillChat_Official&limit=1')
+    .then(rows => {
+      if (!rows || !rows.length) return;
+      official = rows[0];
+      $('officialTitle').textContent = official.title || '@ChillChat_Official';
+      $('officialSub').textContent = official.description || official.username;
+      if (official.avatar_url) {
+        $('officialAva').innerHTML = `<img src="${esc(official.avatar_url)}" alt="">`;
+      }
+    })
+    .catch(() => {});
 
-  let channels = [];
-  function renderList() {
-    const q = $('q').value.trim().toLowerCase().replace(/^@/, '');
-    const items = channels.filter(c =>
-      !q ||
-      (c.title || '').toLowerCase().includes(q) ||
-      (c.username || '').toLowerCase().includes(q)
-    );
-    if (!items.length) {
-      $('chList').innerHTML = '<div class="row"><span style="color:var(--muted)">Каналы не найдены</span></div>';
+  $('officialBtn').onclick = async () => {
+    if (!official) {
+      try {
+        const rows = await api('rest/v1/chats?select=id,title,username,description,avatar_url&username=ilike.%40ChillChat_Official&limit=1');
+        official = rows && rows[0] ? rows[0] : null;
+      } catch {}
+    }
+    if (!official) {
+      openModal(`
+        <h3 style="margin:0">@ChillChat_Official</h3>
+        <p class="hint">Канал пока не найден в базе ChillChat.</p>
+      `);
       return;
     }
-    $('chList').innerHTML = items.map(c => `
-      <button class="row" data-id="${esc(c.id)}">
-        ${ava(c.avatar_url, c.title)}
-        <div class="meta">
-          <b>${esc(c.title)}</b>
-          <span>${esc(c.description || c.username)}</span>
-        </div>
-        <span class="pill">Открыть</span>
-      </button>
-    `).join('');
-    $('chList').querySelectorAll('[data-id]').forEach(btn => {
-      btn.onclick = () => openChannel(channels.find(x => x.id === btn.dataset.id));
-    });
-  }
-
-  async function openChannel(ch) {
-    if (!ch) return;
-    openModal(`<h3 style="margin:0">${esc(ch.title)}</h3><p class="hint">Загрузка публикаций...</p>`);
+    openModal(`<h3 style="margin:0">${esc(official.title)}</h3><p class="hint">Загрузка публикаций...</p>`);
     try {
-      const posts = await api(`rest/v1/channel_posts?select=*&chat_id=eq.${encodeURIComponent(ch.id)}&order=created_at.desc&limit=20`);
+      const posts = await api(`rest/v1/channel_posts?select=*&chat_id=eq.${encodeURIComponent(official.id)}&order=created_at.desc&limit=20`);
       const postsHtml = posts.map(p => {
         const url = p.media_url || '';
         const isVid = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
@@ -183,31 +186,20 @@
 
       openModal(`
         <div style="display:flex;align-items:center;gap:12px">
-          ${ava(ch.avatar_url, ch.title)}
+          <div class="ava"><img src="${esc(official.avatar_url || './chillchat.png')}" alt=""></div>
           <div style="flex:1;min-width:0">
-            <h3 style="margin:0">${esc(ch.title)}</h3>
-            <div style="color:var(--muted);font-size:13px">${esc(ch.username)}</div>
+            <h3 style="margin:0">${esc(official.title)}</h3>
+            <div style="color:var(--muted);font-size:13px">${esc(official.username)}</div>
           </div>
           <button class="pill" style="cursor:pointer" onclick="document.getElementById('modalBack').classList.remove('open')">✕</button>
         </div>
-        ${ch.description ? `<p class="hint">${esc(ch.description)}</p>` : ''}
+        ${official.description ? `<p class="hint">${esc(official.description)}</p>` : ''}
         ${postsHtml}
       `);
     } catch {
-      openModal(`<h3 style="margin:0">${esc(ch.title)}</h3><p class="hint">Не удалось загрузить публикации.</p>`);
+      openModal(`<h3 style="margin:0">${esc(official.title)}</h3><p class="hint">Не удалось загрузить публикации.</p>`);
     }
-  }
-
-  $('q').oninput = renderList;
-
-  api('rest/v1/chats?select=id,title,username,description,avatar_url&kind=eq.channel&order=created_at.desc&limit=50')
-    .then(rows => {
-      channels = rows || [];
-      renderList();
-    })
-    .catch(() => {
-      $('chList').innerHTML = '<div class="row"><span style="color:var(--muted)">Не удалось загрузить список каналов</span></div>';
-    });
+  };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();
