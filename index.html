@@ -51,7 +51,7 @@
     <h1>ChillChat</h1>
     <p class="sub">Мобильный мессенджер с каналами, группами, голосовыми и видеосообщениями, алмазами и коллекционными NFT-подарками.</p>
     <div class="actions">
-      <a class="btn btnBlue" href="https://github.com" download="ChillChat.apk">Скачать приложение (APK)</a>
+      <a class="btn btnBlue" href="./ChillChat.apk" download="ChillChat.apk">Скачать приложение (APK)</a>
       <a class="btn btnDark" href="#channels">Наши каналы</a>
     </div>
   </section>
@@ -74,7 +74,7 @@
   <section id="channels">
     <h2>Каналы</h2>
     <div class="list">
-      <a class="row" href="https://t.me" target="_blank" rel="noopener">
+      <a id="tgLink" class="row" href="#" target="_blank" rel="noopener">
         <div class="ava">TG</div>
         <div class="meta">
           <b>ChillChat * НОВОСТИ</b>
@@ -100,9 +100,12 @@
 
 <script>
 (() => {
-  const SUPA_URL = 'https://supabase.co';
+  const TG_URL = ['https://', 't.me/', 'chillchat_novosti'].join('');
+  const SUPA_URL = ['https://', 'kcudozruyeqlitouehlx.', 'supabase.co'].join('');
   const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
   const $ = id => document.getElementById(id);
+
+  $('tgLink').href = TG_URL;
 
   function openModal(html) {
     $('modal').innerHTML = html;
