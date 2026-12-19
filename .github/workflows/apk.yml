@@ -20,13 +20,16 @@ jobs:
 
       - name: Prepare web files and build APK
         run: |
-          if [ ! -f app/index.html ]; then
-            echo "В папке app нет index.html. Содержимое репозитория:"
-            ls -la
+          SRC_FILE=$(find . -mindepth 2 -maxdepth 4 -name "index.html" -not -path "./.git/*" -not -path "./node_modules/*" | head -n 1)
+          if [ -z "$SRC_FILE" ]; then
+            echo "index.html в подпапках не найден:"
+            find . -maxdepth 4 -not -path "./.git/*"
             exit 1
           fi
+          SRC_DIR=$(dirname "$SRC_FILE")
+          echo "Собираем из папки: $SRC_DIR"
           mkdir -p web_build
-          cp -r app/* web_build/
+          cp -r "$SRC_DIR"/* web_build/
           npm init -y
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           printf '{\n  "appId": "com.chillchat.app",\n  "appName": "ChillChat",\n  "webDir": "web_build"\n}\n' > capacitor.config.json
