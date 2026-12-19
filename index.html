@@ -51,7 +51,7 @@
     <h1>ChillChat</h1>
     <p class="sub">Мобильный мессенджер с каналами, группами, голосовыми и видеосообщениями, алмазами и коллекционными NFT-подарками.</p>
     <div class="actions">
-      <button id="installBtn" class="btn btnBlue">Скачать приложение</button>
+      <a class="btn btnBlue" href="https://github.com" download="ChillChat.apk">Скачать приложение (APK)</a>
       <a class="btn btnDark" href="#channels">Наши каналы</a>
     </div>
   </section>
@@ -67,7 +67,7 @@
     </div>
     <div class="feat">
       <b>Android и iPhone</b>
-      <span>Установка на главный экран без магазинов приложений и лишних разрешений.</span>
+      <span>Прямая установка APK на Android без магазинов приложений.</span>
     </div>
   </section>
 
@@ -104,33 +104,12 @@
   const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
   const $ = id => document.getElementById(id);
 
-  let deferredPrompt = null;
-  window.addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    deferredPrompt = e;
-  });
-
   function openModal(html) {
     $('modal').innerHTML = html;
     $('modalBack').classList.add('open');
   }
   $('modalBack').onclick = e => {
     if (e.target === $('modalBack')) $('modalBack').classList.remove('open');
-  };
-
-  $('installBtn').onclick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      return;
-    }
-    openModal(`
-      <h3 style="margin:0 0 8px">Установка ChillChat</h3>
-      <p class="hint"><b>Android (Chrome):</b> нажми меню ⋮ справа сверху → «Установить приложение» или «Добавить на главный экран».</p>
-      <p class="hint"><b>iPhone (Safari):</b> нажми «Поделиться» внизу экрана → «На экран „Домой“».</p>
-      <button class="btn btnBlue" style="width:100%;justify-content:center;margin-top:16px" onclick="document.getElementById('modalBack').classList.remove('open')">Понятно</button>
-    `);
   };
 
   async function api(path) {
