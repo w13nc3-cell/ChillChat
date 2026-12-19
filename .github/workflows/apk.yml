@@ -18,7 +18,7 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Prepare web files and build APK
+      - name: Prepare web files, icon and build APK
         run: |
           SRC_FILE=$(find . -mindepth 2 -maxdepth 4 -name "index.html" -not -path "./.git/*" -not -path "./node_modules/*" | head -n 1)
           if [ -z "$SRC_FILE" ]; then
@@ -27,13 +27,53 @@ jobs:
             exit 1
           fi
           SRC_DIR=$(dirname "$SRC_FILE")
-          echo "Собираем из папки: $SRC_DIR"
           mkdir -p web_build
           cp -r "$SRC_DIR"/* web_build/
           npm init -y
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           printf '{\n  "appId": "com.chillchat.app",\n  "appName": "ChillChat",\n  "webDir": "web_build"\n}\n' > capacitor.config.json
           npx cap add android
+
+          ICON_SRC="chillchat.png"
+          [ -f "$SRC_DIR/chillchat.png" ] && ICON_SRC="$SRC_DIR/chillchat.png"
+          python3 -m pip install --quiet pillow
+          python3 - "$ICON_SRC" <<'PY'
+          import os, sys
+          from PIL import Image
+
+          src = Image.open(sys.argv[1]).convert("RGBA")
+          res = "android/app/src/main/res"
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          fg_sizes = {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }
+          for folder, sz in sizes.items():
+              d = os.path.join(res, folder)
+              os.makedirs(d, exist_ok=True)
+              icon = src.resize((sz, sz), Image.LANCZOS)
+              icon.save(os.path.join(d, "ic_launcher.png"))
+              icon.save(os.path.join(d, "ic_launcher_round.png"))
+          for folder, sz in fg_sizes.items():
+              d = os.path.join(res, folder)
+              os.makedirs(d, exist_ok=True)
+              canvas = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+              inner = int(sz * 0.68)
+              fg = src.resize((inner, inner), Image.LANCZOS)
+              off = (sz - inner) // 2
+              canvas.paste(fg, (off, off), fg)
+              canvas.save(os.path.join(d, "ic_launcher_foreground.png"))
+          PY
+
           npx cap sync android
           cd android
           chmod +x gradlew
