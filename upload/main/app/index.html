@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./chillchat.png">
+<title>ChillChat</title>
+<style>
+  :root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--line:rgba(255,255,255,.09);--muted:#8e8e93;--blue:#2aabee;--out:#2b5278;--green:#34c759;--red:#ff453a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif;overflow:hidden}
+  #app{position:relative;max-width:460px;height:100dvh;margin:0 auto;background:#000;overflow:hidden}
+  button,input,select{font:inherit;color:inherit}
+  button{border:0;background:none;cursor:pointer;transition:transform .16s ease,opacity .16s ease}
+  button:active{transform:scale(.96)}
+  .hidden{display:none!important}
+  .auth{position:absolute;inset:0;z-index:40;padding:34px 22px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 0%,#142a40,#000 58%);display:flex;flex-direction:column;justify-content:center;gap:12px}
+  .lbl{font-size:12px;font-weight:600;color:var(--muted);margin:4px 2px -6px}
+  .inp{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;font-size:15px;outline:none}
+  .inp:focus{border-color:var(--blue)}
+  .btn{width:100%;padding:13px;border-radius:13px;font-weight:700;font-size:15px;background:var(--blue);color:#fff}
+  .btn2{width:100%;padding:12px;border-radius:13px;font-weight:600;font-size:14px;background:var(--card2);color:#fff}
+  .btnRed{width:100%;padding:12px;border-radius:13px;font-weight:700;font-size:14px;background:var(--red);color:#fff}
+  .screen{position:absolute;inset:0;padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom));overflow-y:auto;opacity:0;transform:translateX(18px);pointer-events:none;transition:opacity .24s ease,transform .28s cubic-bezier(.22,1,.36,1)}
+  .screen.active{opacity:1;transform:translateX(0);pointer-events:auto}
+  .top{position:sticky;top:0;z-index:10;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(0,0,0,.82);backdrop-filter:blur(18px)}
+  .pill{background:rgba(28,28,30,.92);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .group{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:10px 14px;overflow:hidden}
+  .row{width:100%;padding:12px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+  .row:last-child{border-bottom:0}
+  .ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px;flex-shrink:0}
+  .ava{width:48px;height:48px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#2aabee,#5e5ce6);display:grid;place-items:center;font-weight:700;font-size:18px;overflow:hidden}
+  .ava img{width:100%;height:100%;object-fit:cover}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 14px}
+  .gcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 6px 10px;min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden}
+  .rib{position:absolute;top:10px;right:-26px;width:90px;text-align:center;background:var(--green);color:#fff;font-size:9px;font-weight:700;padding:3px 0;transform:rotate(45deg)}
+  .num{position:absolute;top:6px;left:7px;font-size:10px;font-weight:700;background:rgba(0,0,0,.42);padding:2px 6px;border-radius:999px}
+  .overlay{position:absolute;inset:0;z-index:28;background:#0b0e13;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s cubic-bezier(.22,1,.36,1);padding-top:env(safe-area-inset-top)}
+  .overlay.open{transform:translateX(0)}
+  .msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:82%;align-self:flex-end;background:var(--out);padding:8px 12px;border-radius:16px 16px 4px 16px;font-size:14px;word-break:break-word}
+  .msgIn{align-self:flex-start;background:var(--card);border-radius:16px 16px 16px 4px}
+  .post{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .bar{display:flex;align-items:center;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(18,20,25,.94);border-top:1px solid var(--line)}
+  .tabs{position:absolute;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;height:60px;border-radius:999px;background:rgba(24,24,27,.9);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.12);display:grid;grid-template-columns:repeat(4,1fr);padding:5px;gap:4px}
+  .tab{border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#d1d1d6;gap:2px}
+  .tab.active{background:rgba(255,255,255,.14);color:var(--blue);font-weight:700}
+  .bdg{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-left:4px}
+  .bdg svg{width:16px;height:16px}
+  .sheetBack{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .22s ease}
+  .sheetBack.open{opacity:1;pointer-events:auto}
+  .sheet{width:100%;max-height:84%;overflow-y:auto;background:var(--card);border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;transform:translateY(28px);transition:transform .26s cubic-bezier(.22,1,.36,1)}
+  .sheetBack.open .sheet{transform:translateY(0)}
+  .toast{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-16px);z-index:80;background:#26262a;border:1px solid var(--line);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:all .22s ease;max-width:90%;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="authPhone" class="auth">
+    <img src="./chillchat.png" alt="ChillChat" style="width:78px;height:78px;border-radius:22px;margin:0 auto">
+    <h1 style="text-align:center;margin:2px 0 0">ChillChat</h1>
+    <div class="lbl">Номер телефона</div>
+    <input id="aPhone" class="inp" type="tel" placeholder="+7 999 000 00 00">
+    <button id="aSendCode" class="btn">Получить код</button>
+  </div>
+  <div id="authCode" class="auth hidden">
+    <h2 style="margin:0">Код подтверждения</h2>
+    <div id="aCodeHint" style="color:var(--blue);font-size:14px"></div>
+    <div class="lbl">5 цифр из кода</div>
+    <input id="aCode" class="inp" inputmode="numeric" placeholder="12345">
+    <button id="aVerify" class="btn">Подтвердить</button>
+    <button id="aResend" class="btn2">Отправить ещё раз</button>
+  </div>
+  <div id="authProf" class="auth hidden">
+    <h2 style="margin:0">Профиль</h2>
+    <div class="lbl">Имя</div>
+    <input id="aName" class="inp" placeholder="Меффи">
+    <div class="lbl">Имя пользователя (@username)</div>
+    <input id="aUser" class="inp" placeholder="@meffy">
+    <div class="lbl">Аватарка (необязательно)</div>
+    <input id="aAva" class="inp" type="file" accept="image/*">
+    <button id="aDone" class="btn">Войти в ChillChat</button>
+  </div>
+
+  <section id="s-settings" class="screen"></section>
+  <section id="s-chats" class="screen active"></section>
+  <section id="s-profile" class="screen"></section>
+  <section id="s-gifts" class="screen"></section>
+
+  <div id="ovChat" class="overlay"></div>
+  <div id="ovSearch" class="overlay"></div>
+  <div id="ovChannel" class="overlay"></div>
+  <div id="ovDev" class="overlay"></div>
+
+  <nav id="tabbar" class="tabs hidden">
+    <button class="tab" data-t="settings"><span>⚙️</span><span>Настройки</span></button>
+    <button class="tab active" data-t="chats"><span>💬</span><span>Чаты</span></button>
+    <button class="tab" data-t="profile"><span>👤</span><span>Профиль</span></button>
+    <button class="tab" data-t="gifts"><span>🎁</span><span>Подарки</span></button>
+  </nav>
+
+  <div id="sheetBack" class="sheetBack"><div id="sheet" class="sheet"></div></div>
+  <div id="toast" class="toast"></div>
+</div>
+<script>
+(() => {
+  const SUPA_URL = 'https://supabase.co';
+  const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
+
+  const CATALOG = [
+    { id: 'vice', name: 'Vice Cream', emoji: '🍦' },
+    { id: 'snoop', name: 'Snoop Pack', emoji: '🍪' },
+    { id: 'bear', name: 'Plush Bear', emoji: '🧸' },
+    { id: 'lolli', name: 'Lollipop', emoji: '🍭' },
+    { id: 'cake', name: 'Party Cake', emoji: '🎂' },
+    { id: 'lantern', name: 'Magic Lamp', emoji: '🏮' }
+  ];
+  const BADGE_KEYS = ['verified', 'bot', 'youtube', 'tiktok', 'twitch', 'kick', 'dev'];
+  const $ = id => document.getElementById(id);
+  const st = JSON.parse(localStorage.getItem('chill_mob') || 'null') || { user: null, gifts: [], lots: [], msgs: [], feed: [] };
+  const save = () => localStorage.setItem('chill_mob', JSON.stringify(st));
+  const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+
+  function headers(extra = {}) {
+    const h = { apikey: SUPA_KEY, 'Content-Type': 'application/json', ...extra };
+    if (SUPA_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPA_KEY;
+    return h;
+  }
+  async function api(path, opts = {}) {
+    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/${path}`, { ...opts, headers: headers(opts.headers || {}) });
+    const t = await r.text();
+    if (!r.ok) throw new Error(t || r.status);
+    return t ? JSON.parse(t) : null;
+  }
+  const rpc = (fn, body) => api(`rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(body) });
+  let tt;
+  function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 2500); }
+  function sheet(html) { $('sheet').innerHTML = html; $('sheetBack').classList.add('open'); }
+  function closeSheet() { $('sheetBack').classList.remove('open'); }
+  $('sheetBack').onclick = e => { if (e.target === $('sheetBack')) closeSheet(); };
+
+  function badgeSvg(k) {
+    const map = {
+      verified: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#2aabee"/><path d="M6 10.4l2.7 2.6L14.3 7" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+      bot: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#5865f2"/><rect x="5" y="7" width="10" height="7" rx="1.5" stroke="#fff" stroke-width="1.5" fill="none"/><circle cx="8" cy="10.5" r="1.2" fill="#fff"/><circle cx="12" cy="10.5" r="1.2" fill="#fff"/></svg>',
+      youtube: '<svg viewBox="0 0 20 20"><rect x="1" y="3.5" width="18" height="13" rx="4" fill="#ff0033"/><path d="M8.5 7v6l5-3z" fill="#fff"/></svg>',
+      tiktok: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#18181d"/><path d="M11 5v7.5a2.3 2.3 0 11-2-2.2" stroke="#25f4ee" stroke-width="2" fill="none"/><path d="M11 5c.6 1.8 1.9 2.7 3.6 2.9" stroke="#fe2c55" stroke-width="2" fill="none"/></svg>',
+      twitch: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#9146ff"/><path d="M5 4h10v7l-3 3H9l-2 2v-2H5z" fill="#fff"/><rect x="8.5" y="7" width="1.5" height="3.5" fill="#9146ff"/><rect x="11.5" y="7" width="1.5" height="3.5" fill="#9146ff"/></svg>',
+      kick: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#0e1114"/><path d="M6 5h2.7v4L12 5h3l-3.6 5L15 15h-3l-3.3-4v4H6z" fill="#53fc18"/></svg>',
+      dev: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#ff9500"/><path d="M7.5 7L4.5 10l3 3M12.5 7l3 3-3 3M10.8 6l-1.6 8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+      banned: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ff3b30"/><path d="M6 6l8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
+    };
+    return map[k] || '';
+  }
+  function badgesHtml(u) {
+    const list = [...new Set([...(u.badges || []), ...(u.is_dev ? ['dev'] : []), ...(u.is_banned ? ['banned'] : [])])];
+    return list.length ? `<span class="bdg">${list.map(badgeSvg).join('')}</span>` : '';
+  }
+  function avaHtml(url, title, size = 48) {
+    const ch = ((title || '?').replace(/^@/, '')[0] || '?').toUpperCase();
+    return `<div class="ava" style="width:${size}px;height:${size}px">${url ? `<img src="${url}" alt="">` : ch}</div>`;
+  }
+  async function uploadFile(file) {
+    if (!file) return null;
+    const name = `${Date.now()}_${file.name}`;
+    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/media/${encodeURIComponent(name)}`, {
+      method: 'POST', headers: headers({ 'Content-Type': file.type || 'application/octet-stream' }), body: file
+    });
+    return r.ok ? `${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/public/media/${encodeURIComponent(name)}` : null;
+  }
+
+  let tempPhone = '';
+  $('aSendCode').onclick = async () => {
+    tempPhone = $('aPhone').value.trim();
+    if (tempPhone.replace(/\D/g, '').length < 4) return toast('Введите номер');
+    try {
+      const code = await rpc('request_phone_code', { p_phone: tempPhone });
+      $('aCodeHint').textContent = `Код подтверждения (тест): ${code}`;
+      $('authPhone').classList.add('hidden');
+      $('authCode').classList.remove('hidden');
+    } catch (e) { toast(e.message); }
+  };
+  $('aResend').onclick = async () => {
+    try { $('aCodeHint').textContent = `Новый код: ${await rpc('request_phone_code', { p_phone: tempPhone })}`; }
+    catch (e) { toast(e.message); }
+  };
+  $('aVerify').onclick = async () => {
+    try {
+      await rpc('verify_phone_code', { p_phone: tempPhone, p_code: $('aCode').value.trim() });
+      $('authCode').classList.add('hidden');
+      $('authProf').classList.remove('hidden');
+    } catch (e) { toast(e.message); }
+  };
+  $('aDone').onclick = async () => {
+    const name = $('aName').value.trim();
+    const un = $('aUser').value.trim().replace(/^@+/, '');
+    if (!name || !un) return toast('Укажите имя и @username');
+    try {
+      const username = '@' + un;
+      const found = await api(`rest/v1/users?select=*&username=eq.${encodeURIComponent(username)}`);
+      if (found.length) st.user = found[0];
+      else {
+        const avatar_url = await uploadFile($('aAva').files[0]);
+        st.user = (await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) }))[0];
+      }
+      save(); startApp();
+    } catch (e) { toast(e.message); }
+  };
+<script>
+(() => {
+  const SUPA_URL = 'https://kcudozruyeqlitouehlx.supabase.co';
+  const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
+
+  const CATALOG = [
+    { id: 'vice', name: 'Vice Cream', emoji: '🍦' },
+    { id: 'snoop', name: 'Snoop Pack', emoji: '🍪' },
+    { id: 'bear', name: 'Plush Bear', emoji: '🧸' },
+    { id: 'lolli', name: 'Lollipop', emoji: '🍭' },
+    { id: 'cake', name: 'Party Cake', emoji: '🎂' },
+    { id: 'lantern', name: 'Magic Lamp', emoji: '🏮' }
+  ];
+  const BADGE_KEYS = ['verified', 'bot', 'youtube', 'tiktok', 'twitch', 'kick', 'dev'];
+  const $ = id => document.getElementById(id);
+  const st = JSON.parse(localStorage.getItem('chill_mob') || 'null') || { user: null, gifts: [], lots: [], msgs: [], feed: [] };
+  const save = () => localStorage.setItem('chill_mob', JSON.stringify(st));
+  const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+
+  function headers(extra = {}) {
+    const h = { apikey: SUPA_KEY, 'Content-Type': 'application/json', ...extra };
+    if (SUPA_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPA_KEY;
+    return h;
+  }
+  async function api(path, opts = {}) {
+    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/${path}`, { ...opts, headers: headers(opts.headers || {}) });
+    const t = await r.text();
+    if (!r.ok) throw new Error(t || r.status);
+    return t ? JSON.parse(t) : null;
+  }
+  const rpc = (fn, body) => api(`rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(body) });
+  let tt;
+  function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 2500); }
+  function sheet(html) { $('sheet').innerHTML = html; $('sheetBack').classList.add('open'); }
+  function closeSheet() { $('sheetBack').classList.remove('open'); }
+  $('sheetBack').onclick = e => { if (e.target === $('sheetBack')) closeSheet(); };
+
+  function badgeSvg(k) {
+    const map = {
+      verified: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#2aabee"/><path d="M6 10.4l2.7 2.6L14.3 7" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+      bot: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#5865f2"/><rect x="5" y="7" width="10" height="7" rx="1.5" stroke="#fff" stroke-width="1.5" fill="none"/><circle cx="8" cy="10.5" r="1.2" fill="#fff"/><circle cx="12" cy="10.5" r="1.2" fill="#fff"/></svg>',
+      youtube: '<svg viewBox="0 0 20 20"><rect x="1" y="3.5" width="18" height="13" rx="4" fill="#ff0033"/><path d="M8.5 7v6l5-3z" fill="#fff"/></svg>',
+      tiktok: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#18181d"/><path d="M11 5v7.5a2.3 2.3 0 11-2-2.2" stroke="#25f4ee" stroke-width="2" fill="none"/><path d="M11 5c.6 1.8 1.9 2.7 3.6 2.9" stroke="#fe2c55" stroke-width="2" fill="none"/></svg>',
+      twitch: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#9146ff"/><path d="M5 4h10v7l-3 3H9l-2 2v-2H5z" fill="#fff"/><rect x="8.5" y="7" width="1.5" height="3.5" fill="#9146ff"/><rect x="11.5" y="7" width="1.5" height="3.5" fill="#9146ff"/></svg>',
+      kick: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#0e1114"/><path d="M6 5h2.7v4L12 5h3l-3.6 5L15 15h-3l-3.3-4v4H6z" fill="#53fc18"/></svg>',
+      dev: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#ff9500"/><path d="M7.5 7L4.5 10l3 3M12.5 7l3 3-3 3M10.8 6l-1.6 8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+      banned: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ff3b30"/><path d="M6 6l8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
+    };
+    return map[k] || '';
+  }
+  function badgesHtml(u) {
+    const list = [...new Set([...(u.badges || []), ...(u.is_dev ? ['dev'] : []), ...(u.is_banned ? ['banned'] : [])])];
+    return list.length ? `<span class="bdg">${list.map(badgeSvg).join('')}</span>` : '';
+  }
+  function avaHtml(url, title, size = 48) {
+    const ch = ((title || '?').replace(/^@/, '')[0] || '?').toUpperCase();
+    return `<div class="ava" style="width:${size}px;height:${size}px">${url ? `<img src="${url}" alt="">` : ch}</div>`;
+  }
+  async function uploadFile(file) {
+    if (!file) return null;
+    const name = `${Date.now()}_${file.name}`;
+    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/media/${encodeURIComponent(name)}`, {
+      method: 'POST', headers: headers({ 'Content-Type': file.type || 'application/octet-stream' }), body: file
+    });
+    return r.ok ? `${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/public/media/${encodeURIComponent(name)}` : null;
+  }
+
+  let tempPhone = '';
+  $('aSendCode').onclick = async () => {
+    tempPhone = $('aPhone').value.trim();
+    if (tempPhone.replace(/\D/g, '').length < 4) return toast('Введите номер');
+    try {
+      const code = await rpc('request_phone_code', { p_phone: tempPhone });
+      $('aCodeHint').textContent = `Код подтверждения (тест): ${code}`;
+      $('authPhone').classList.add('hidden');
+      $('authCode').classList.remove('hidden');
+    } catch (e) { toast(e.message); }
+  };
+  $('aResend').onclick = async () => {
+    try { $('aCodeHint').textContent = `Новый код: ${await rpc('request_phone_code', { p_phone: tempPhone })}`; }
+    catch (e) { toast(e.message); }
+  };
+  $('aVerify').onclick = async () => {
+    try {
+      await rpc('verify_phone_code', { p_phone: tempPhone, p_code: $('aCode').value.trim() });
+      $('authCode').classList.add('hidden');
+      $('authProf').classList.remove('hidden');
+    } catch (e) { toast(e.message); }
+  };
+  $('aDone').onclick = async () => {
+    const name = $('aName').value.trim();
+    const un = $('aUser').value.trim().replace(/^@+/, '');
+    if (!name || !un) return toast('Укажите имя и @username');
+    try {
+      const username = '@' + un;
+      const found = await api(`rest/v1/users?select=*&username=eq.${encodeURIComponent(username)}`);
+      if (found.length) st.user = found[0];
+      else {
+        const avatar_url = await uploadFile($('aAva').files[0]);
+        st.user = (await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) }))[0];
+      }
+      save(); startApp();
+    } catch (e) { toast(e.message); }
+  };
+  async function pull() {
+    if (!st.user) return;
+    const u = await api(`rest/v1/users?select=*&id=eq.${st.user.id}`);
+    if (u.length) st.user = u[0];
+    if ((st.user.phone || '').replace(/\D/g, '') === '79964574256') st.user.is_dev = true;
+    st.gifts = await api(`rest/v1/gifts?select=*&owner_id=eq.${st.user.id}&order=created_at.desc`);
+    st.lots = await api('rest/v1/gifts?select=*,users(username)&listed_price=not.is.null&order=listed_price.asc');
+    st.msgs = await api(`rest/v1/messages?select=*&sender_id=eq.${st.user.id}&recipient_id=is.null&order=created_at.asc`);
+    try { st.feed = (await rpc('get_chat_feed', { p_user: st.user.id })) || []; } catch { st.feed = st.feed || []; }
+    save(); render();
+  }
+
+  function render() {
+    if (!st.user) return;
+    const u = st.user;
+    const lastSaved = st.msgs[st.msgs.length - 1];
+    const savedPreview = lastSaved ? (lastSaved.media_url ? 'Медиафайл' : (lastSaved.body || 'Медиафайл')) : 'Сохранённые сообщения и медиа';
+    $('s-chats').innerHTML = `
+      <div class="top"><button class="pill" id="goSearch">🔎 Поиск</button><b>Чаты</b><span class="pill">${u.balance} 💎</span></div>
+      <div class="group">
+        <button class="row" id="openSaved">
+          ${avaHtml('', '🔖', 48)}
+          <div style="flex:1;min-width:0">
+            <b>Избранное</b>
+            <div style="font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${savedPreview}</div>
+          </div>
+        </button>
+        ${(st.feed || []).map(f => `
+          <button class="row" data-fkind="${f.item_kind}" data-fid="${f.item_id}" data-fuser="${f.username}" data-ftitle="${f.title}">
+            ${avaHtml(f.avatar_url, f.title, 48)}
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;gap:8px"><b>${f.title}</b><span style="font-size:11px;color:var(--muted)">${fmtTime(f.last_at)}</span></div>
+              <div style="font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.last_text || ''}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>`;
+    $('goSearch').onclick = openSearch;
+    $('openSaved').onclick = openSavedChat;
+    $('s-chats').querySelectorAll('[data-fid]').forEach(btn => btn.onclick = async () => {
+      if (btn.dataset.fkind === 'user') {
+        openDirectChat({ id: btn.dataset.fid, name: btn.dataset.ftitle, username: btn.dataset.fuser });
+      } else {
+        const arr = await api(`rest/v1/chats?select=*&id=eq.${btn.dataset.fid}&limit=1`);
+        if (arr.length) openChannel(arr[0]);
+      }
+    });
+
+    $('s-settings').innerHTML = `
+      <div class="top"><span></span><b>Настройки</b><span class="pill">${u.balance} 💎</span></div>
+      <div class="group">
+        <button class="row" data-jump="profile"><span class="ico" style="background:#ff453a">👤</span>Мой профиль</button>
+        <button class="row" id="sSearch"><span class="ico" style="background:#2aabee">🔎</span>Поиск, каналы и группы</button>
+        <button class="row" id="sDiamonds"><span class="ico" style="background:#ff9f0a">💎</span>Мои алмазы<span style="margin-left:auto;color:var(--muted)">${u.balance} 💎</span></button>
+        <button class="row" data-jump="gifts"><span class="ico" style="background:#bf5af2">⭐</span>ChillChat Premium</button>
+        ${u.is_dev ? '<button class="row" id="sDev"><span class="ico" style="background:#ff9500">🛠</span>Панель разработчика</button>' : ''}
+      </div>`;
+    $('sSearch').onclick = openSearch;
+    $('sDiamonds').onclick = () => sheet(`<h3>Мои алмазы (${u.balance} 💎)</h3><p style="color:#d1d1d6">За покупкой обращаться к @vosxod ( ChillChat ) или @cursedbynothing в Telegram</p><button class="btn2" id="shClose">Понятно</button>`);
+    if ($('sDev')) $('sDev').onclick = openDev;
+    document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => switchTab(b.dataset.jump));
+
+    $('s-profile').innerHTML = `
+      <div style="text-align:center;padding:24px 16px;background:linear-gradient(180deg,#394656,#000)">
+        <div style="display:flex;justify-content:center">${avaHtml(u.avatar_url, u.name, 92)}</div>
+        <h2 style="margin:10px 0 2px">${u.name}${u.premium ? ' <span id="premTap">🤩</span>' : ''}${badgesHtml(u)}</h2>
+        <div style="color:var(--muted);font-size:13px">${u.phone} • ${u.username}</div>
+        ${u.is_banned ? `<div style="color:#ff6961;margin-top:6px;font-weight:700">Забанен: ${u.ban_reason || ''}</div>` : ''}
+      </div>
+      <div class="grid">${st.gifts.map(g => {
+        const m = CATALOG.find(x => x.id === g.gift_id) || CATALOG[0];
+        return `<button class="gcard" data-gid="${g.id}" style="${g.upgraded ? `background:${g.bg_hex}` : ''}">
+          ${g.listed_price ? '<span class="rib">продаётся</span>' : ''}
+          ${g.upgraded ? `<span class="num">#${g.serial}</span>` : ''}
+          <span style="font-size:38px">${m.emoji}</span>
+          ${g.listed_price ? `<span style="font-size:12px;font-weight:700">💎 ${g.listed_price}</span>` : ''}
+        </button>`;
+      }).join('')}</div>`;
+    if ($('premTap')) $('premTap').onclick = () => toast('Пользователь имеет подписку ChillGram Premium');
+    $('s-profile').querySelectorAll('[data-gid]').forEach(el => el.onclick = () => {
+      const g = st.gifts.find(x => x.id === el.dataset.gid);
+      if (!g.upgraded) {
+        sheet(`<h3>Улучшить за 25 💎?</h3><button class="btn" id="doUp">Улучшить за 25 💎</button>`);
+        $('doUp').onclick = async () => { try { await rpc('upgrade_gift', { p_user: u.id, p_gift: g.id }); closeSheet(); await pull(); } catch (e) { toast(e.message); } };
+      } else {
+        sheet(`<h3>NFT #${g.serial}</h3><div class="lbl">Цена на маркете в 💎</div><input id="sellP" class="inp" type="number" value="50"><button class="btn" id="doSell">Выставить на маркет</button><div class="lbl">Передать пользователю (@username)</div><input id="trU" class="inp" placeholder="@username"><button class="btn2" id="doTr">Передать за 25 💎</button>`);
+        $('doSell').onclick = async () => { try { await rpc('list_gift', { p_user: u.id, p_gift: g.id, p_price: +$('sellP').value }); closeSheet(); await pull(); } catch (e) { toast(e.message); } };
+        $('doTr').onclick = async () => { try { await rpc('transfer_gift', { p_from: u.id, p_gift: g.id, p_to_username: $('trU').value.trim() }); closeSheet(); await pull(); } catch (e) { toast(e.message); } };
+      }
+    });
+
+    $('s-gifts').innerHTML = `
+      <div class="top"><b>Подарки (NFT)</b><span class="pill">${u.balance} 💎</span></div>
+      <div class="group" style="padding:14px;background:linear-gradient(135deg,#251c47,#152b45)">
+        <b>🤩 ChillChat Premium</b>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <button class="btn" id="pm1">50 💎 / мес</button>
+          <button class="btn2" id="pm2">700 💎 навсегда</button>
+        </div>
+      </div>
+      <div class="grid">${CATALOG.map(c => {
+        const lots = st.lots.filter(l => l.gift_id === c.id);
+        const min = lots.length ? Math.min(...lots.map(l => l.listed_price)) : 25;
+        return `<button class="gcard" data-cid="${c.id}"><span class="rib">маркет</span><span style="font-size:38px">${c.emoji}</span><span style="font-size:12px;font-weight:700">💎 ${min}+</span></button>`;
+      }).join('')}</div>`;
+    $('pm1').onclick = async () => { try { await rpc('buy_premium', { p_user: u.id, p_plan: 'month' }); await pull(); toast('Premium активирован 🤩'); } catch (e) { toast(e.message); } };
+    $('pm2').onclick = async () => { try { await rpc('buy_premium', { p_user: u.id, p_plan: 'life' }); await pull(); toast('Premium активирован навсегда 🤩'); } catch (e) { toast(e.message); } };
+    $('s-gifts').querySelectorAll('[data-cid]').forEach(el => el.onclick = () => {
+      const cid = el.dataset.cid;
+      const lots = st.lots.filter(l => l.gift_id === cid);
+      const emoji = CATALOG.find(x => x.id === cid).emoji;
+      sheet(`<button class="btn" id="buyBase">Купить новый за 25 💎</button><div class="grid" style="padding:4px 0">${lots.map(l => `<button class="gcard" data-lot="${l.id}" style="background:${l.bg_hex || '#2c2c2e'}"><span class="num">#${l.serial}</span><span style="font-size:32px">${emoji}</span><span style="font-size:12px;font-weight:700">💎 ${l.listed_price}</span></button>`).join('')}</div>`);
+      $('buyBase').onclick = async () => { try { await rpc('buy_base_gift', { p_user: u.id, p_gift_id: cid }); closeSheet(); await pull(); } catch (e) { toast(e.message); } };
+      $('sheet').querySelectorAll('[data-lot]').forEach(lb => lb.onclick = async () => { try { await rpc('buy_market_lot', { p_buyer: u.id, p_gift: lb.dataset.lot }); closeSheet(); await pull(); } catch (e) { toast(e.message); } });
+    });
+    if ($('shClose')) $('shClose').onclick = closeSheet;
+  }
+
+  function switchTab(t) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + t));
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+    pull().catch(() => {});
+  }
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.t));
+  function openSavedChat() {
+    const ov = $('ovChat');
+    ov.innerHTML = `<div class="top"><button class="pill" id="cBack">‹</button><b>Избранное</b><span></span></div>
+      <div class="msgs">${st.msgs.map(m => {
+        const isVid = m.kind === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.media_url || '');
+        const media = m.media_url
+          ? (m.kind === 'voice'
+            ? `<audio controls src="${m.media_url}"></audio>`
+            : isVid
+              ? `<video controls playsinline src="${m.media_url}" style="max-width:220px;border-radius:12px;display:block"></video>`
+              : `<img src="${m.media_url}" alt="" style="max-width:220px;border-radius:12px;display:block">`)
+          : '';
+        const text = m.media_url ? '' : (m.body || '');
+        return `<div class="msg">${media}${text}</div>`;
+      }).join('')}</div>
+      <div class="bar"><label class="pill" style="cursor:pointer">📎<input id="cMedia" type="file" accept="image/*,video/*" class="hidden"></label><input id="cTxt" class="inp" style="border-radius:999px;padding:9px 12px" placeholder="Сообщение"><button class="pill" id="cVoice">🎤</button><button class="pill" id="cVid">🎥</button><button class="pill" id="cSend" style="background:var(--blue)">➤</button></div>`;
+    ov.classList.add('open');
+    $('cBack').onclick = () => ov.classList.remove('open');
+    $('cSend').onclick = async () => {
+      const body = $('cTxt').value.trim(); if (!body) return;
+      $('cTxt').value = '';
+      await api('rest/v1/messages', { method: 'POST', body: JSON.stringify({ sender_id: st.user.id, recipient_id: null, kind: 'text', body }) });
+      await pull(); openSavedChat();
+    };
+    $('cMedia').onchange = async e => {
+      const file = e.target.files[0]; if (!file) return;
+      toast('Загрузка файла...');
+      const url = await uploadFile(file);
+      if (!url) return toast('Не удалось загрузить файл в бакет media');
+      const kind = (file.type || '').startsWith('video/') ? 'video' : 'media';
+      await api('rest/v1/messages', { method: 'POST', body: JSON.stringify({ sender_id: st.user.id, recipient_id: null, kind, body: '', media_url: url }) });
+      await pull(); openSavedChat();
+    };
+    const rec = (mode, btn) => {
+      let mr = null;
+      btn.onclick = async () => {
+        if (mr) { mr.stop(); mr = null; return; }
+        const stream = await navigator.mediaDevices.getUserMedia(mode === 'video' ? { audio: true, video: true } : { audio: true });
+        const ch = [];
+        mr = new MediaRecorder(stream);
+        mr.ondataavailable = e => ch.push(e.data);
+        mr.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const f = new File([new Blob(ch, { type: 'video/webm' })], `${mode}_${Date.now()}.webm`, { type: 'video/webm' });
+          const url = await uploadFile(f);
+          if (url) await api('rest/v1/messages', { method: 'POST', body: JSON.stringify({ sender_id: st.user.id, recipient_id: null, kind: mode, body: '', media_url: url }) });
+          await pull(); openSavedChat();
+        };
+        mr.start(); toast('Идёт запись — нажми ещё раз для отправки');
+      };
+    };
+    rec('voice', $('cVoice')); rec('video', $('cVid'));
+  }
+
+  async function openDirectChat(peer) {
+    const ov = $('ovChat');
+    const q = `rest/v1/messages?select=*&or=(and(sender_id.eq.${st.user.id},recipient_id.eq.${peer.id}),and(sender_id.eq.${peer.id},recipient_id.eq.${st.user.id}))&order=created_at.asc`;
+    const list = await api(q);
+    ov.innerHTML = `<div class="top"><button class="pill" id="dBack">‹</button><b>${peer.name}</b><span></span></div>
+      <div class="msgs">${list.map(m => `<div class="msg ${m.sender_id === st.user.id ? '' : 'msgIn'}">${m.body || ''}</div>`).join('')}</div>
+      <div class="bar"><input id="dTxt" class="inp" style="border-radius:999px;padding:9px 12px" placeholder="Сообщение"><button class="pill" id="dSend" style="background:var(--blue)">➤</button></div>`;
+    ov.classList.add('open');
+    $('dBack').onclick = () => { ov.classList.remove('open'); pull().catch(() => {}); };
+    $('dSend').onclick = async () => {
+      const body = $('dTxt').value.trim(); if (!body) return;
+      $('dTxt').value = '';
+      await api('rest/v1/messages', { method: 'POST', body: JSON.stringify({ sender_id: st.user.id, recipient_id: peer.id, kind: 'text', body }) });
+      await pull(); openDirectChat(peer);
+    };
+  }
+
+  async function openSearch() {
+    const ov = $('ovSearch');
+    ov.innerHTML = `<div class="top"><button class="pill" id="srBack">‹</button><input id="srQ" class="inp" style="border-radius:999px;padding:8px 14px" placeholder="Поиск"></div>
+      <div id="srList" style="flex:1;overflow-y:auto;padding:8px 14px"></div>
+      <div class="group" style="padding:12px"><div class="lbl">Название канала или группы</div><input id="nwTitle" class="inp" style="margin:8px 0"><div class="lbl">Адрес (@username)</div><input id="nwUser" class="inp" style="margin:8px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="mkCh">Создать канал</button><button class="btn2" id="mkGr">Создать группу</button></div></div>`;
+    ov.classList.add('open');
+    $('srBack').onclick = () => ov.classList.remove('open');
+    const load = async (q = '') => {
+      const p = encodeURIComponent(`*${q.replace(/^@/, '')}*`);
+      const users = await api(q ? `rest/v1/users?select=*&or=(username.ilike.${p},name.ilike.${p})` : 'rest/v1/users?select=*&limit=30');
+      const chats = await api(q ? `rest/v1/chats?select=*&or=(username.ilike.${p},title.ilike.${p})` : 'rest/v1/chats?select=*&limit=30');
+      $('srList').innerHTML = [
+        ...users.map(x => `<div class="row">${avaHtml(x.avatar_url, x.name, 44)}<div style="flex:1"><b>${x.name}${badgesHtml(x)}</b><div style="font-size:12px;color:${x.is_banned ? '#ff6961' : 'var(--muted)'}">${x.is_banned ? `Забанен: ${x.ban_reason || ''}` : x.username}</div></div><button class="pill" data-openu="${x.username}">Открыть</button></div>`),
+        ...chats.map(c => `<div class="row">${avaHtml(c.avatar_url, c.title, 44)}<div style="flex:1"><b>${c.title}</b><div style="font-size:12px;color:var(--muted)">${c.kind === 'channel' ? 'канал' : 'группа'}</div></div><button class="pill" style="background:var(--blue)" data-openc="${c.username}">Открыть</button></div>`)
+      ].join('');
+      $('srList').querySelectorAll('[data-openu]').forEach(b => b.onclick = () => {
+        const peer = users.find(x => x.username.toLowerCase() === b.dataset.openu.toLowerCase());
+        ov.classList.remove('open');
+        if (!peer || peer.id === st.user.id) openSavedChat();
+        else openDirectChat(peer);
+      });
+      $('srList').querySelectorAll('[data-openc]').forEach(b => b.onclick = () => openChannel(chats.find(c => c.username === b.dataset.openc)));
+    };
+    $('srQ').oninput = () => load($('srQ').value.trim());
+    const mk = async kind => {
+      const title = $('nwTitle').value.trim(), u = $('nwUser').value.trim().replace(/^@+/, '');
+      if (!title || !u) return toast('Укажи название и @username');
+      await api('rest/v1/chats', { method: 'POST', body: JSON.stringify({ kind, title, username: '@' + u, owner_id: st.user.id }) });
+      $('nwTitle').value = ''; $('nwUser').value = ''; load(); pull().catch(() => {});
+    };
+    $('mkCh').onclick = () => mk('channel'); $('mkGr').onclick = () => mk('group');
+    load();
+  }
+  async function openChannel(ch, view = 'feed', postObj = null) {
+    const ov = $('ovChannel');
+    const freshArr = await api(`rest/v1/chats?select=*&id=eq.${ch.id}&limit=1`);
+    const fresh = freshArr[0] || ch;
+    const mems = await api(`rest/v1/chat_members?select=user_id&chat_id=eq.${fresh.id}`);
+    const isSub = mems.some(m => m.user_id === st.user.id);
+    const isOwner = fresh.owner_id === st.user.id || st.user.is_dev;
+    const canWrite = isOwner || (fresh.kind === 'group' && isSub);
+    const posts = await api(`rest/v1/channel_posts?select=*,channel_comments(id)&chat_id=eq.${fresh.id}&order=created_at.desc`);
+
+    if (view === 'comments' && postObj) {
+      const cmts = await api(`rest/v1/channel_comments?select=*&post_id=eq.${postObj.id}&order=created_at.asc`);
+      ov.innerHTML = `<div class="top"><button class="pill" id="cmBack">‹</button><b>Обсуждение</b><span></span></div>
+        <div class="msgs">${cmts.map(c => `<div class="post"><b style="color:var(--blue)">${c.author_name}</b><div>${c.body}</div></div>`).join('') || '<div style="color:var(--muted);text-align:center;margin-top:24px">Пока нет комментариев</div>'}</div>
+        <div class="bar"><input id="cmTxt" class="inp" style="border-radius:999px" placeholder="Комментарий..."><button class="pill" id="cmSend" style="background:var(--blue)">➤</button></div>`;
+      ov.classList.add('open');
+      $('cmBack').onclick = () => openChannel(fresh, 'feed');
+      $('cmSend').onclick = async () => {
+        const body = $('cmTxt').value.trim(); if (!body) return;
+        await api('rest/v1/channel_comments', { method: 'POST', body: JSON.stringify({ post_id: postObj.id, author_id: st.user.id, author_name: st.user.name, body }) });
+        openChannel(fresh, 'comments', postObj);
+      };
+      return;
+    }
+
+    if (view === 'profile') {
+      const actions = isOwner
+        ? `<div class="lbl">Название канала</div>
+           <input id="edTitle" class="inp" value="${fresh.title}">
+           <div class="lbl">Описание канала</div>
+           <input id="edDesc" class="inp" value="${fresh.description || ''}">
+           <div class="lbl">Аватарка канала</div>
+           <input id="edAva" class="inp" type="file" accept="image/*">
+           <button class="btn" id="edSave">Сохранить изменения</button>`
+        : (!isSub
+          ? '<button class="btn" id="prSub">Подписаться</button>'
+          : '<button class="btn2" id="prDisc">Обсуждение</button><button class="btnRed" id="prLeave">Покинуть канал</button>');
+      ov.innerHTML = `<div class="top"><button class="pill" id="prBack">‹</button><b>О канале</b><span></span></div>
+        <div style="text-align:center;padding:22px 16px">
+          <div style="display:flex;justify-content:center">${avaHtml(fresh.avatar_url, fresh.title, 88)}</div>
+          <h2 style="margin:10px 0 2px">${fresh.title}</h2>
+          <div style="color:var(--muted);font-size:13px">${mems.length} подписчиков • ${fresh.username}</div>
+        </div>
+        <div class="group" style="padding:14px;display:flex;flex-direction:column;gap:8px">${actions}</div>`;
+      ov.classList.add('open');
+      $('prBack').onclick = () => openChannel(fresh, 'feed');
+      if ($('edSave')) $('edSave').onclick = async () => {
+        try {
+          const patch = {
+            title: $('edTitle').value.trim() || fresh.title,
+            description: $('edDesc').value.trim()
+          };
+          const file = $('edAva').files[0];
+          if (file) {
+            const upUrl = await uploadFile(file);
+            if (!upUrl) return toast('Фото не загрузилось в бакет media');
+            patch.avatar_url = upUrl;
+          }
+          const updated = await api(`rest/v1/chats?id=eq.${fresh.id}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(patch)
+          });
+          if (!updated || !updated.length) {
+            return toast('Supabase не изменил строку (проверь RLS/права на chats)');
+          }
+          await pull();
+          openChannel(updated[0], 'profile');
+          toast('Сохранено');
+        } catch (e) {
+          toast('Ошибка сохранения: ' + e.message);
+        }
+      };
+      if ($('prSub')) $('prSub').onclick = async () => { await api('rest/v1/chat_members', { method: 'POST', body: JSON.stringify({ chat_id: fresh.id, user_id: st.user.id }) }); await pull(); openChannel(fresh, 'profile'); };
+      if ($('prDisc')) $('prDisc').onclick = () => posts.length ? openChannel(fresh, 'comments', posts[0]) : toast('Пока нет постов');
+      if ($('prLeave')) $('prLeave').onclick = async () => { await api(`rest/v1/chat_members?chat_id=eq.${fresh.id}&user_id=eq.${st.user.id}`, { method: 'DELETE' }); await pull(); openChannel(fresh, 'profile'); };
+      return;
+    }
+    const postsHtml = posts.map(p => {
+      const isVid = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(p.media_url || '');
+      const media = p.media_url
+        ? (isVid
+          ? `<video controls playsinline src="${p.media_url}" style="width:100%;border-radius:12px;display:block"></video>`
+          : `<img src="${p.media_url}" alt="" style="width:100%;border-radius:12px;display:block">`)
+        : '';
+      const cnt = (p.channel_comments || []).length;
+      return `<div class="post"><b style="color:var(--blue)">${fresh.title}</b>${media}${p.body ? `<div>${p.body}</div>` : ''}<button class="row" style="padding:8px 0 0;border-top:1px solid var(--line);border-bottom:0;color:var(--blue);font-size:13px;font-weight:700" data-cmt="${p.id}">💬 ${cnt || 'Прокомментировать'}</button></div>`;
+    }).join('') || `<div style="color:var(--muted);text-align:center;margin-top:32px">${isOwner ? 'Опубликуй первый пост внизу' : 'В канале пока нет публикаций'}</div>`;
+
+    const subBar = !isOwner
+      ? `<div style="padding:10px 14px">${!isSub ? '<button class="btn" id="chSub">Подписаться</button>' : '<button class="btn2" id="chDisc">Обсуждение</button>'}</div>`
+      : '';
+    const writeBar = canWrite
+      ? `<div class="bar"><label class="pill" style="cursor:pointer">📎<input id="chImg" type="file" accept="image/*,video/*" class="hidden"></label><input id="chPost" class="inp" style="border-radius:999px" placeholder="${fresh.kind === 'group' ? 'Сообщение...' : 'Публикация...'}"><button class="pill" id="chSend" style="background:var(--blue)">➤</button></div>`
+      : '';
+
+    ov.innerHTML = `<div class="top"><button class="pill" id="chBack">‹</button><button id="chHead" style="text-align:center"><b>${fresh.title}</b><div style="font-size:11px;color:var(--muted)">${mems.length} подписчиков</div></button><span></span></div>${subBar}<div class="msgs">${postsHtml}</div>${writeBar}`;
+    ov.classList.add('open');
+    $('chBack').onclick = () => { ov.classList.remove('open'); pull().catch(() => {}); };
+    $('chHead').onclick = () => openChannel(fresh, 'profile');
+    if ($('chSub')) $('chSub').onclick = async () => { await api('rest/v1/chat_members', { method: 'POST', body: JSON.stringify({ chat_id: fresh.id, user_id: st.user.id }) }); await pull(); openChannel(fresh); };
+    if ($('chDisc')) $('chDisc').onclick = () => posts.length ? openChannel(fresh, 'comments', posts[0]) : toast('Пока нет постов');
+    ov.querySelectorAll('[data-cmt]').forEach(b => b.onclick = () => openChannel(fresh, 'comments', posts.find(x => x.id === b.dataset.cmt)));
+    if ($('chSend')) $('chSend').onclick = async () => {
+      const body = $('chPost').value.trim(); if (!body) return;
+      $('chPost').value = '';
+      await api('rest/v1/channel_posts', { method: 'POST', body: JSON.stringify({ chat_id: fresh.id, author_id: st.user.id, body }) });
+      await pull(); openChannel(fresh);
+    };
+    if ($('chImg')) $('chImg').onchange = async e => {
+      try {
+        const file = e.target.files[0];
+        if (!file) return;
+        toast('Загрузка файла...');
+        const url = await uploadFile(file);
+        if (!url) return toast('Не удалось загрузить файл в бакет media');
+        const body = $('chPost').value.trim();
+        $('chPost').value = '';
+        await api('rest/v1/channel_posts', { method: 'POST', body: JSON.stringify({ chat_id: fresh.id, author_id: st.user.id, body, media_url: url }) });
+        await pull();
+        openChannel(fresh);
+      } catch (err) {
+        toast('Ошибка публикации: ' + err.message);
+      }
+    };
+  }
+
+  function openDev() {
+    const ov = $('ovDev');
+    ov.innerHTML = `<div class="top"><button class="pill" id="dvBack">‹</button><b>Панель разработчика</b><span></span></div>
+      <div class="group" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div class="lbl">Кому (@username)</div>
+        <input id="dvU" class="inp" placeholder="@username">
+        <div class="lbl">Новый баланс 💎</div>
+        <input id="dvB" class="inp" type="number" placeholder="5000">
+        <button class="btn" id="dvSetB">Задать баланс</button>
+        <div class="lbl">Причина бана (видна всем)</div>
+        <input id="dvR" class="inp" placeholder="Нарушение правил">
+        <button class="btnRed" id="dvBan">Забанить</button>
+        <button class="btn2" id="dvUnban">Снять бан</button>
+        <div class="lbl">Подарок и количество</div>
+        <div style="display:grid;grid-template-columns:1fr 90px;gap:8px">
+          <select id="dvG" class="inp">${CATALOG.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+          <input id="dvC" class="inp" type="number" value="1">
+        </div>
+        <button class="btn" id="dvGive">Выдать подарки</button>
+        <div class="lbl">Значок профиля</div>
+        <select id="dvBg" class="inp">${BADGE_KEYS.map(k => `<option value="${k}">${k}</option>`).join('')}</select>
+        <button class="btn2" id="dvTog">Вкл / выкл значок</button>
+      </div>`;
+    ov.classList.add('open');
+    $('dvBack').onclick = () => ov.classList.remove('open');
+    const t = () => { const v = $('dvU').value.trim(); return v.startsWith('@') ? v : '@' + v; };
+    $('dvSetB').onclick = async () => { try { await rpc('dev_set_balance', { p_dev: st.user.id, p_target_username: t(), p_balance: +$('dvB').value }); await pull(); toast('Баланс обновлён'); } catch (e) { toast(e.message); } };
+    $('dvBan').onclick = async () => { try { await rpc('dev_ban_user', { p_dev: st.user.id, p_target_username: t(), p_ban: true, p_reason: $('dvR').value.trim() }); toast('Забанен'); } catch (e) { toast(e.message); } };
+    $('dvUnban').onclick = async () => { try { await rpc('dev_ban_user', { p_dev: st.user.id, p_target_username: t(), p_ban: false, p_reason: '' }); toast('Бан снят'); } catch (e) { toast(e.message); } };
+    $('dvGive').onclick = async () => { try { await rpc('dev_give_gifts', { p_dev: st.user.id, p_target_username: t(), p_gift_id: $('dvG').value, p_count: +$('dvC').value }); await pull(); toast('Подарки выданы'); } catch (e) { toast(e.message); } };
+    $('dvTog').onclick = async () => { try { await rpc('dev_toggle_badge', { p_dev: st.user.id, p_target_username: t(), p_badge: $('dvBg').value }); await pull(); toast('Значок обновлён'); } catch (e) { toast(e.message); } };
+  }
+
+  function startApp() {
+    ['authPhone', 'authCode', 'authProf'].forEach(id => $(id).classList.add('hidden'));
+    $('tabbar').classList.remove('hidden');
+    render(); pull().catch(() => {});
+    setInterval(() => {
+      if (st.user && document.visibilityState === 'visible') pull().catch(() => {});
+    }, 4000);
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (st.user) startApp();
+})();
+</script>
+</body>
+</html>
