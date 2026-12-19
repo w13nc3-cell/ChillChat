@@ -18,7 +18,7 @@
   button{border:0;background:none;cursor:pointer;transition:transform .16s ease,opacity .16s ease}
   button:active{transform:scale(.96)}
   .hidden{display:none!important}
-  .auth{position:absolute;inset:0;z-index:40;padding:34px 22px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 0%,#142a40,#000 58%);display:flex;flex-direction:column;justify-content:center;gap:12px}
+  .auth{position:absolute;inset:0;z-index:40;padding:28px 22px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 0%,#142a40,#000 58%);display:flex;flex-direction:column;justify-content:center;gap:12px;overflow-y:auto}
   .lbl{font-size:12px;font-weight:600;color:var(--muted);margin:4px 2px -6px}
   .inp{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;font-size:15px;outline:none}
   .inp:focus{border-color:var(--blue)}
@@ -66,15 +66,10 @@
     <h1 style="text-align:center;margin:2px 0 0">ChillChat</h1>
     <div class="lbl">Номер телефона</div>
     <input id="aPhone" class="inp" type="tel" placeholder="+7 999 000 00 00">
-    <button id="aSendCode" class="btn">Получить код</button>
-  </div>
-  <div id="authCode" class="auth hidden">
-    <h2 style="margin:0">Код подтверждения</h2>
-    <div id="aCodeHint" style="color:var(--blue);font-size:14px"></div>
-    <div class="lbl">5 цифр из кода</div>
-    <input id="aCode" class="inp" inputmode="numeric" placeholder="12345">
-    <button id="aVerify" class="btn">Подтвердить</button>
-    <button id="aResend" class="btn2">Отправить ещё раз</button>
+    <button id="aSendCode" class="btn2" type="button">Получить код в Telegram-боте</button>
+    <div class="lbl">Код подтверждения (5 цифр)</div>
+    <input id="aCode" class="inp" inputmode="numeric" maxlength="5" placeholder="12345">
+    <button id="aVerify" class="btn" type="button">Подтвердить и войти</button>
   </div>
   <div id="authProf" class="auth hidden">
     <h2 style="margin:0">Профиль</h2>
@@ -84,7 +79,7 @@
     <input id="aUser" class="inp" placeholder="@meffy">
     <div class="lbl">Аватарка (необязательно)</div>
     <input id="aAva" class="inp" type="file" accept="image/*">
-    <button id="aDone" class="btn">Войти в ChillChat</button>
+    <button id="aDone" class="btn" type="button">Войти в ChillChat</button>
   </div>
 
   <section id="s-settings" class="screen"></section>
@@ -109,112 +104,9 @@
 </div>
 <script>
 (() => {
-  const SUPA_URL = 'https://supabase.co';
-  const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
-
-  const CATALOG = [
-    { id: 'vice', name: 'Vice Cream', emoji: '🍦' },
-    { id: 'snoop', name: 'Snoop Pack', emoji: '🍪' },
-    { id: 'bear', name: 'Plush Bear', emoji: '🧸' },
-    { id: 'lolli', name: 'Lollipop', emoji: '🍭' },
-    { id: 'cake', name: 'Party Cake', emoji: '🎂' },
-    { id: 'lantern', name: 'Magic Lamp', emoji: '🏮' }
-  ];
-  const BADGE_KEYS = ['verified', 'bot', 'youtube', 'tiktok', 'twitch', 'kick', 'dev'];
-  const $ = id => document.getElementById(id);
-  const st = JSON.parse(localStorage.getItem('chill_mob') || 'null') || { user: null, gifts: [], lots: [], msgs: [], feed: [] };
-  const save = () => localStorage.setItem('chill_mob', JSON.stringify(st));
-  const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
-
-  function headers(extra = {}) {
-    const h = { apikey: SUPA_KEY, 'Content-Type': 'application/json', ...extra };
-    if (SUPA_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPA_KEY;
-    return h;
-  }
-  async function api(path, opts = {}) {
-    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/${path}`, { ...opts, headers: headers(opts.headers || {}) });
-    const t = await r.text();
-    if (!r.ok) throw new Error(t || r.status);
-    return t ? JSON.parse(t) : null;
-  }
-  const rpc = (fn, body) => api(`rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(body) });
-  let tt;
-  function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 2500); }
-  function sheet(html) { $('sheet').innerHTML = html; $('sheetBack').classList.add('open'); }
-  function closeSheet() { $('sheetBack').classList.remove('open'); }
-  $('sheetBack').onclick = e => { if (e.target === $('sheetBack')) closeSheet(); };
-
-  function badgeSvg(k) {
-    const map = {
-      verified: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#2aabee"/><path d="M6 10.4l2.7 2.6L14.3 7" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
-      bot: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#5865f2"/><rect x="5" y="7" width="10" height="7" rx="1.5" stroke="#fff" stroke-width="1.5" fill="none"/><circle cx="8" cy="10.5" r="1.2" fill="#fff"/><circle cx="12" cy="10.5" r="1.2" fill="#fff"/></svg>',
-      youtube: '<svg viewBox="0 0 20 20"><rect x="1" y="3.5" width="18" height="13" rx="4" fill="#ff0033"/><path d="M8.5 7v6l5-3z" fill="#fff"/></svg>',
-      tiktok: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#18181d"/><path d="M11 5v7.5a2.3 2.3 0 11-2-2.2" stroke="#25f4ee" stroke-width="2" fill="none"/><path d="M11 5c.6 1.8 1.9 2.7 3.6 2.9" stroke="#fe2c55" stroke-width="2" fill="none"/></svg>',
-      twitch: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#9146ff"/><path d="M5 4h10v7l-3 3H9l-2 2v-2H5z" fill="#fff"/><rect x="8.5" y="7" width="1.5" height="3.5" fill="#9146ff"/><rect x="11.5" y="7" width="1.5" height="3.5" fill="#9146ff"/></svg>',
-      kick: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#0e1114"/><path d="M6 5h2.7v4L12 5h3l-3.6 5L15 15h-3l-3.3-4v4H6z" fill="#53fc18"/></svg>',
-      dev: '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#ff9500"/><path d="M7.5 7L4.5 10l3 3M12.5 7l3 3-3 3M10.8 6l-1.6 8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
-      banned: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ff3b30"/><path d="M6 6l8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
-    };
-    return map[k] || '';
-  }
-  function badgesHtml(u) {
-    const list = [...new Set([...(u.badges || []), ...(u.is_dev ? ['dev'] : []), ...(u.is_banned ? ['banned'] : [])])];
-    return list.length ? `<span class="bdg">${list.map(badgeSvg).join('')}</span>` : '';
-  }
-  function avaHtml(url, title, size = 48) {
-    const ch = ((title || '?').replace(/^@/, '')[0] || '?').toUpperCase();
-    return `<div class="ava" style="width:${size}px;height:${size}px">${url ? `<img src="${url}" alt="">` : ch}</div>`;
-  }
-  async function uploadFile(file) {
-    if (!file) return null;
-    const name = `${Date.now()}_${file.name}`;
-    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/media/${encodeURIComponent(name)}`, {
-      method: 'POST', headers: headers({ 'Content-Type': file.type || 'application/octet-stream' }), body: file
-    });
-    return r.ok ? `${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/public/media/${encodeURIComponent(name)}` : null;
-  }
-
-  let tempPhone = '';
-  $('aSendCode').onclick = async () => {
-    tempPhone = $('aPhone').value.trim();
-    if (tempPhone.replace(/\D/g, '').length < 4) return toast('Введите номер');
-    try {
-      const code = await rpc('request_phone_code', { p_phone: tempPhone });
-      $('aCodeHint').textContent = `Код подтверждения (тест): ${code}`;
-      $('authPhone').classList.add('hidden');
-      $('authCode').classList.remove('hidden');
-    } catch (e) { toast(e.message); }
-  };
-  $('aResend').onclick = async () => {
-    try { $('aCodeHint').textContent = `Новый код: ${await rpc('request_phone_code', { p_phone: tempPhone })}`; }
-    catch (e) { toast(e.message); }
-  };
-  $('aVerify').onclick = async () => {
-    try {
-      await rpc('verify_phone_code', { p_phone: tempPhone, p_code: $('aCode').value.trim() });
-      $('authCode').classList.add('hidden');
-      $('authProf').classList.remove('hidden');
-    } catch (e) { toast(e.message); }
-  };
-  $('aDone').onclick = async () => {
-    const name = $('aName').value.trim();
-    const un = $('aUser').value.trim().replace(/^@+/, '');
-    if (!name || !un) return toast('Укажите имя и @username');
-    try {
-      const username = '@' + un;
-      const found = await api(`rest/v1/users?select=*&username=eq.${encodeURIComponent(username)}`);
-      if (found.length) st.user = found[0];
-      else {
-        const avatar_url = await uploadFile($('aAva').files[0]);
-        st.user = (await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) }))[0];
-      }
-      save(); startApp();
-    } catch (e) { toast(e.message); }
-  };
-<script>
-(() => {
   const SUPA_URL = 'https://kcudozruyeqlitouehlx.supabase.co';
   const SUPA_KEY = 'sb_publishable_Ls6HyqBF1LuwuPdGlc3onQ_gnnRSmlq';
+  const AUTH_BOT = 'https://t.me/ChillCAuth_bot';
 
   const CATALOG = [
     { id: 'vice', name: 'Vice Cream', emoji: '🍦' },
@@ -236,7 +128,7 @@
     return h;
   }
   async function api(path, opts = {}) {
-    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/${path}`, { ...opts, headers: headers(opts.headers || {}) });
+    const r = await fetch(`${SUPA_URL}/${path}`, { ...opts, headers: headers(opts.headers || {}) });
     const t = await r.text();
     if (!r.ok) throw new Error(t || r.status);
     return t ? JSON.parse(t) : null;
@@ -272,31 +164,27 @@
   async function uploadFile(file) {
     if (!file) return null;
     const name = `${Date.now()}_${file.name}`;
-    const r = await fetch(`${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/media/${encodeURIComponent(name)}`, {
+    const r = await fetch(`${SUPA_URL}/storage/v1/object/media/${encodeURIComponent(name)}`, {
       method: 'POST', headers: headers({ 'Content-Type': file.type || 'application/octet-stream' }), body: file
     });
-    return r.ok ? `${SUPA_URL.replace(/\/+$/, '')}/storage/v1/object/public/media/${encodeURIComponent(name)}` : null;
+    return r.ok ? `${SUPA_URL}/storage/v1/object/public/media/${encodeURIComponent(name)}` : null;
   }
 
   let tempPhone = '';
-  $('aSendCode').onclick = async () => {
+  $('aSendCode').onclick = () => {
     tempPhone = $('aPhone').value.trim();
-    if (tempPhone.replace(/\D/g, '').length < 4) return toast('Введите номер');
-    try {
-      const code = await rpc('request_phone_code', { p_phone: tempPhone });
-      $('aCodeHint').textContent = `Код подтверждения (тест): ${code}`;
-      $('authPhone').classList.add('hidden');
-      $('authCode').classList.remove('hidden');
-    } catch (e) { toast(e.message); }
-  };
-  $('aResend').onclick = async () => {
-    try { $('aCodeHint').textContent = `Новый код: ${await rpc('request_phone_code', { p_phone: tempPhone })}`; }
-    catch (e) { toast(e.message); }
+    if (tempPhone.replace(/\D/g, '').length < 10) return toast('Введите полный номер телефона');
+    window.open(`https://t.me{AUTH_BOT}?start=auth`, '_blank', 'noopener');
+    toast('В боте нажми «Поделиться номером» и введи 5 цифр сюда');
   };
   $('aVerify').onclick = async () => {
+    tempPhone = $('aPhone').value.trim();
+    const code = $('aCode').value.trim();
+    if (tempPhone.replace(/\D/g, '').length < 10) return toast('Введите полный номер телефона');
+    if (code.length < 4) return toast('Введите 5-значный код из бота');
     try {
-      await rpc('verify_phone_code', { p_phone: tempPhone, p_code: $('aCode').value.trim() });
-      $('authCode').classList.add('hidden');
+      await rpc('verify_phone_code', { p_phone: tempPhone, p_code: code });
+      $('authPhone').classList.add('hidden');
       $('authProf').classList.remove('hidden');
     } catch (e) { toast(e.message); }
   };
@@ -310,7 +198,8 @@
       if (found.length) st.user = found[0];
       else {
         const avatar_url = await uploadFile($('aAva').files[0]);
-        st.user = (await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) }))[0];
+        const created = await api('rest/v1/users', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ phone: tempPhone, name, username, avatar_url }) });
+        st.user = created[0];
       }
       save(); startApp();
     } catch (e) { toast(e.message); }
@@ -704,7 +593,7 @@
   }
 
   function startApp() {
-    ['authPhone', 'authCode', 'authProf'].forEach(id => $(id).classList.add('hidden'));
+    ['authPhone', 'authProf'].forEach(id => $(id).classList.add('hidden'));
     $('tabbar').classList.remove('hidden');
     render(); pull().catch(() => {});
     setInterval(() => {
