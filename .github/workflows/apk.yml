@@ -18,12 +18,11 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Prepare web files, icon and build APK
+      - name: Prepare web files, force icon and build APK
         run: |
           SRC_FILE=$(find . -mindepth 2 -maxdepth 4 -name "index.html" -not -path "./.git/*" -not -path "./node_modules/*" | head -n 1)
           if [ -z "$SRC_FILE" ]; then
-            echo "index.html в подпапках не найден:"
-            find . -maxdepth 4 -not -path "./.git/*"
+            echo "index.html в подпапках не найден"
             exit 1
           fi
           SRC_DIR=$(dirname "$SRC_FILE")
@@ -36,6 +35,12 @@ jobs:
 
           ICON_SRC="chillchat.png"
           [ -f "$SRC_DIR/chillchat.png" ] && ICON_SRC="$SRC_DIR/chillchat.png"
+          echo "ICON_SRC=$ICON_SRC"
+          ls -lh "$ICON_SRC"
+
+          find android/app/src/main/res -name "ic_launcher*" -delete
+          rm -rf android/app/src/main/res/mipmap-anydpi*
+
           python3 -m pip install --quiet pillow
           python3 - "$ICON_SRC" <<'PY'
           import os, sys
@@ -50,28 +55,13 @@ jobs:
               "mipmap-xxhdpi": 144,
               "mipmap-xxxhdpi": 192,
           }
-          fg_sizes = {
-              "mipmap-mdpi": 108,
-              "mipmap-hdpi": 162,
-              "mipmap-xhdpi": 216,
-              "mipmap-xxhdpi": 324,
-              "mipmap-xxxhdpi": 432,
-          }
           for folder, sz in sizes.items():
               d = os.path.join(res, folder)
               os.makedirs(d, exist_ok=True)
               icon = src.resize((sz, sz), Image.LANCZOS)
               icon.save(os.path.join(d, "ic_launcher.png"))
               icon.save(os.path.join(d, "ic_launcher_round.png"))
-          for folder, sz in fg_sizes.items():
-              d = os.path.join(res, folder)
-              os.makedirs(d, exist_ok=True)
-              canvas = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
-              inner = int(sz * 0.68)
-              fg = src.resize((inner, inner), Image.LANCZOS)
-              off = (sz - inner) // 2
-              canvas.paste(fg, (off, off), fg)
-              canvas.save(os.path.join(d, "ic_launcher_foreground.png"))
+              icon.save(os.path.join(d, "ic_launcher_foreground.png"))
           PY
 
           npx cap sync android
